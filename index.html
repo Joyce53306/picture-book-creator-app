@@ -56,7 +56,14 @@
     --deco-bg: #dbe9f7; --deco-border: #1e4d7b; --deco-heading: #173d61; --deco-text: #15314f;
   }
   .deco-page { background: var(--deco-bg); border: none; padding: 54px 38px; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-  /* 只有 Sight Words 才有木框，其他類型不加邊 */
+  /* 只有 Sight Words 才有框，其他類型一律不加邊 */
+  body.theme-sightwords .book-page.cover,
+  body.theme-sightwords .book-page.image-page {
+    border: 16px solid #d9a95b;
+    border-image: linear-gradient(135deg, #e8c27a, #c9923e 40%, #e3b867 70%, #b9822f) 1;
+    box-shadow: inset 0 0 0 2px rgba(90,55,15,0.35);
+    background: #cda653;
+  }
   body.theme-sightwords .deco-page { border: 14px double var(--deco-border); padding: 40px 24px; }
   .deco-page .deco-heading { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 20px; color: var(--deco-heading); margin-bottom: 14px; }
   .deco-page .story-text { font-family: 'Andika', sans-serif; font-size: var(--story-font-size, 26px); line-height: 1.7; color: var(--deco-text); }
@@ -174,15 +181,43 @@
 
 <label>插圖畫風</label>
 <select id="artStyle">
-  <option value="collage" selected>拼貼風（collage，撕紙拼貼質感）</option>
-  <option value="clay">Clay 黏土風（立體黏土人偶質感）</option>
+  <option value="collage" selected>拼貼風（彩色薄紙撕貼）</option>
+  <option value="clay">Clay 黏土風（立體黏土人偶）</option>
   <option value="watercolor">童趣水彩（柔和水彩暈染）</option>
+  <option value="crayon">蠟筆／油粉彩（粗線條、塗抹質感）</option>
+  <option value="pencil">彩色鉛筆（細緻筆觸、溫柔）</option>
+  <option value="papercut">剪紙層次（一層一層的立體剪紙）</option>
+  <option value="felt">毛氈布（縫線、布料質感）</option>
+  <option value="doodle">塗鴉線條（黑線條＋簡單上色）</option>
+  <option value="vintage">復古繪本（70 年代印刷質感）</option>
+  <option value="flat">扁平插畫（乾淨幾何、鮮明色塊）</option>
+  <option value="gouache">水粉畫（不透明、厚實飽滿）</option>
   <option value="other">其他（自訂）</option>
 </select>
 <div id="field-customStyle" class="hidden">
   <label>自訂畫風描述（英文效果較好，例如：doodle line art, crayon texture）</label>
   <input id="customStyle" type="text" placeholder="請輸入畫風描述" />
 </div>
+
+<label>故事結構（讓每本書的玩法不一樣）</label>
+<select id="storyType">
+  <option value="auto" selected>讓 AI 自己挑（每次不同）</option>
+  <option value="refrain">重複疊句型（同一句話一直出現）</option>
+  <option value="journey">旅程型（一路遇見不同的人事物）</option>
+  <option value="question">問答互動型（What do you see? 讓孩子回答）</option>
+  <option value="cumulative">累積型（一樣一樣加上去、越來越多）</option>
+  <option value="problem">問題與解決（遇到小麻煩，想辦法解決）</option>
+  <option value="surprise">驚喜結尾（最後一頁有小反轉）</option>
+  <option value="day">一天的生活（早上到晚上）</option>
+  <option value="rhyme">押韻童謠型（句尾押韻、有節奏）</option>
+</select>
+<div class="hint">拼讀書（CVC／長母音）會自動保持簡單，不會因為選了結構就加難字。</div>
+
+<label>主角（可選，不填就讓 AI 想）</label>
+<input id="mainCharacter" type="text" placeholder="例：一隻害羞的小鴨、Max the dog、小女孩 Mia" />
+
+<label>想加入的小點子（可選）</label>
+<input id="extraIdea" type="text" placeholder="例：下雨天、有一個秘密盒子、最後大家一起唱歌" />
 
 <label>作者署名（會顯示在封面）</label>
 <input id="authorName" type="text" placeholder="例：Joyce Lai" value="Joyce Lai" />
@@ -248,8 +283,16 @@
 
   const STYLE_DESCRIPTIONS = {
     collage: "hand-painted tissue paper collage illustration, layered torn and cut paper pieces with visible paper fibers and brush-stroke textures, bold simple shapes with no outlines, flat colorful patchwork of overlapping paper scraps, vibrant saturated colors, glowing sunlit sky made of translucent paper strips, rolling hills and ground built from many small paper fragments, soft watercolor-painted paper backgrounds, handmade children's picture book art, full-bleed artwork filling the entire canvas edge to edge, no border, no frame, no margin, no white or cream edge",
-    clay: "claymation style, 3D clay figures, soft studio lighting, children's picture book illustration",
-    watercolor: "soft watercolor illustration, gentle color bleeding, children's picture book illustration",
+    clay: "claymation style, 3D clay figures with visible fingerprints and soft handmade imperfections, soft studio lighting, miniature clay set, children's picture book illustration",
+    watercolor: "soft watercolor illustration, gentle color bleeding and wet-on-wet washes, visible paper grain, light delicate pencil under-drawing, children's picture book illustration",
+    crayon: "children's crayon and oil pastel drawing, thick waxy strokes, scribbly hand-colored fills with paper showing through, bright playful colors, naive childlike charm, children's picture book illustration",
+    pencil: "colored pencil illustration, soft layered hatching, gentle gradients, visible pencil strokes on textured paper, warm cozy palette, children's picture book illustration",
+    papercut: "layered paper-cut illustration, clean cut-out shapes stacked in several layers with soft drop shadows between layers, crisp edges, rich flat colors, children's picture book illustration",
+    felt: "felt craft illustration, figures and scenery made of wool felt with visible stitching, fuzzy fabric texture, buttons and thread details, cozy handmade look, children's picture book illustration",
+    doodle: "doodle line art, confident black hand-drawn ink lines with simple loose color fills, playful wobbly outlines, lots of white space, children's picture book illustration",
+    vintage: "vintage 1970s children's picture book illustration, limited retro color palette, slightly faded print texture with subtle halftone grain, gentle nostalgic mood, children's picture book illustration",
+    flat: "modern flat vector illustration, clean simple geometric shapes, bold bright color blocks, no outlines, minimal shading, friendly rounded characters, children's picture book illustration",
+    gouache: "gouache painting illustration, opaque matte paint, rich saturated flat color areas with visible brush marks, soft chalky texture, children's picture book illustration",
   };
 
   function updateStyleFieldVisibility() {
@@ -267,6 +310,13 @@
       return document.getElementById("customStyle").value.trim() || "children's picture book illustration style";
     }
     return STYLE_DESCRIPTIONS[artStyleSelect.value];
+  }
+
+  // 只有 Sight Words 的書會在網頁上加框；其他類型要求 AI 畫滿版、不要自己畫邊框
+  function NO_BORDER_SUFFIX() {
+    const m = modeSelect.value;
+    const isSight = m === "sight_words_entry" || m === "sight_words_advanced";
+    return isSight ? "" : ", full-bleed artwork filling the entire canvas edge to edge, no border, no frame, no margin, no white or cream edge";
   }
 
   function getWordSource() {
@@ -353,7 +403,14 @@
     const artStyle = getStyleDescription();
     const className = document.getElementById("className").value.trim();
     const authorName = document.getElementById("authorName").value.trim() || "Joyce Lai";
-    const payload = { mode, level, sentencesPerPage, storySpreads, artStyle };
+    const payload = {
+      mode, level, sentencesPerPage, storySpreads, artStyle,
+      storyType: document.getElementById("storyType").value,
+      mainCharacter: document.getElementById("mainCharacter").value.trim(),
+      extraIdea: document.getElementById("extraIdea").value.trim(),
+      // 每次不同的變化代碼，讓 AI 不要老是寫出同一種故事
+      variationSeed: Math.random().toString(36).slice(2, 8),
+    };
 
     if (mode === "topic") {
       payload.topic = document.getElementById("topic").value;
@@ -482,7 +539,7 @@
   async function generateCoverImage(data, artStyle) {
     const statusEl = document.getElementById("cover-img-status");
     const slotEl = document.getElementById("cover-img-slot");
-    const coverPrompt = `Children's picture book front cover illustration for a story titled "${data.title || ""}", ${artStyle}, no text or letters in the image, warm inviting composition, portrait orientation`;
+    const coverPrompt = `Children's picture book front cover illustration for a story titled "${data.title || ""}", ${artStyle}, no text or letters in the image, warm inviting composition, portrait orientation${NO_BORDER_SUFFIX()}`;
 
     try {
       const res = await fetch(WORKER_URL, {
@@ -615,7 +672,7 @@
       const slotEl = document.getElementById(`img-slot-${page.page_number}`);
       if (statusEl) statusEl.textContent = `第 ${page.page_number} 頁插圖生成中...`;
 
-      const finalImagePrompt = `${page.image_prompt}, ${artStyle}`;
+      const finalImagePrompt = `${page.image_prompt}, ${artStyle}${NO_BORDER_SUFFIX()}`;
       try {
         const res = await fetch(WORKER_URL, {
           method: "POST",
