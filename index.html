@@ -135,7 +135,33 @@
 <!-- 主題故事用 -->
 <div id="field-topic">
   <label>主題</label>
-  <input id="topic" type="text" placeholder="例：公園野餐、動物朋友" value="公園野餐" />
+  <input id="topic" type="text" list="topicSuggestions" placeholder="例：公園野餐、動物朋友（也可以點一下看更多主題建議）" value="公園野餐" />
+  <datalist id="topicSuggestions">
+    <option value="公園野餐"></option>
+    <option value="動物朋友"></option>
+    <option value="海邊玩耍"></option>
+    <option value="森林探險"></option>
+    <option value="下雨天"></option>
+    <option value="生日派對"></option>
+    <option value="去市場買菜"></option>
+    <option value="寵物走失了"></option>
+    <option value="各種交通工具"></option>
+    <option value="四季變化"></option>
+    <option value="農場生活"></option>
+    <option value="太空冒險"></option>
+    <option value="恐龍世界"></option>
+    <option value="露營過夜"></option>
+    <option value="遊樂園"></option>
+    <option value="動物園"></option>
+    <option value="魔法花園"></option>
+    <option value="節日慶祝"></option>
+    <option value="認識情緒"></option>
+    <option value="學校的一天"></option>
+    <option value="一起做家事"></option>
+    <option value="海底世界"></option>
+    <option value="交新朋友"></option>
+    <option value="找不到的東西"></option>
+  </datalist>
 </div>
 
 <!-- Sight Words 用：選單元 -->
@@ -210,6 +236,9 @@
   <option value="surprise">驚喜結尾（最後一頁有小反轉）</option>
   <option value="day">一天的生活（早上到晚上）</option>
   <option value="rhyme">押韻童謠型（句尾押韻、有節奏）</option>
+  <option value="compare">對比型（兩個角色或兩種東西做比較）</option>
+  <option value="seeking">尋找型（東西不見了，一路找線索）</option>
+  <option value="teamwork">合作分享型（大家各出一份力一起完成）</option>
 </select>
 <div class="hint">拼讀書（CVC／長母音）會自動保持簡單，不會因為選了結構就加難字。</div>
 
@@ -468,11 +497,14 @@
       renderBackCover();
       renderRecordingScript(data);
 
+      loadingEl.textContent = "先生成角色參考圖（讓前後頁角色長相一致）...";
+      const characterRefImage = await generateCharacterReferenceImage(data, artStyle);
+
       loadingEl.textContent = "生成封面插圖中...";
-      await generateCoverImage(data, artStyle);
+      await generateCoverImage(data, artStyle, characterRefImage);
 
       loadingEl.textContent = "文字完成，開始生成內頁插圖（每頁約10-30秒，請耐心等待）...";
-      await generateAllImages(data, artStyle);
+      await generateAllImages(data, artStyle, characterRefImage);
 
       if (mode === "sight_words_entry") {
         loadingEl.textContent = "生成圖示中（取代不識字用的文字標記）...";
@@ -536,16 +568,48 @@
     resultEl.insertAdjacentHTML("beforeend", html);
   }
 
-  async function generateCoverImage(data, artStyle) {
+  // ---------- 角色參考圖：先畫一張乾淨的角色設定圖，後面每一頁都會參考它，避免前後長相跑掉 ----------
+  async function generateCharacterReferenceImage(data, artStyle) {
+    const refDesc = data.character_reference_prompt;
+    if (!refDesc) return null; // 舊格式沒有這個欄位時，就不做參考圖，照舊方式生成
+
+    const refPrompt = `Character reference sheet, full body, neutral standing pose, plain simple background, ${refDesc}, ${artStyle}, no text or letters in the image${NO_BORDER_SUFFIX()}`;
+    try {
+      const res = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "generateImage", prompt: refPrompt }),
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        console.error("角色參考圖生成失敗：", text);
+        return null;
+      }
+      const imgData = JSON.parse(text);
+      if (imgData.imageBase64) {
+        return { data: imgData.imageBase64, mimeType: imgData.mimeType || "image/png" };
+      }
+    } catch (e) {
+      console.error("角色參考圖發生錯誤：", e.message);
+    }
+    return null;
+  }
+
+  async function generateCoverImage(data, artStyle, characterRefImage) {
     const statusEl = document.getElementById("cover-img-status");
     const slotEl = document.getElementById("cover-img-slot");
-    const coverPrompt = `Children's picture book front cover illustration for a story titled "${data.title || ""}", ${artStyle}, no text or letters in the image, warm inviting composition, portrait orientation${NO_BORDER_SUFFIX()}`;
+    const charDesc = data.character_reference_prompt ? `, featuring ${data.character_reference_prompt}` : "";
+    const coverPrompt = `Children's picture book front cover illustration for a story titled "${data.title || ""}"${charDesc}, ${artStyle}, no text or letters in the image, warm inviting composition, portrait orientation${NO_BORDER_SUFFIX()}`;
 
     try {
       const res = await fetch(WORKER_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "generateImage", prompt: coverPrompt }),
+        body: JSON.stringify({
+          action: "generateImage",
+          prompt: coverPrompt,
+          referenceImages: characterRefImage ? [characterRefImage] : undefined,
+        }),
       });
       const text = await res.text();
       if (!res.ok) {
@@ -665,7 +729,7 @@
     resultEl.insertAdjacentHTML("beforeend", html);
   }
 
-  async function generateAllImages(data, artStyle) {
+  async function generateAllImages(data, artStyle, characterRefImage) {
     const pages = data.pages || [];
     for (const page of pages) {
       const statusEl = document.getElementById(`img-status-${page.page_number}`);
@@ -677,7 +741,11 @@
         const res = await fetch(WORKER_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "generateImage", prompt: finalImagePrompt }),
+          body: JSON.stringify({
+            action: "generateImage",
+            prompt: finalImagePrompt,
+            referenceImages: characterRefImage ? [characterRefImage] : undefined,
+          }),
         });
         const text = await res.text();
 
